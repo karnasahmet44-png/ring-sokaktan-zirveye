@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RİNG: Sokaktan Zirveye</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Oswald & Inter Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Oswald', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            ringbg: '#09090b',
+            ringcard: '#131317',
+            ringcard2: '#1a1a21',
+            gold: '#f5b942',
+            crimson: '#ef4444',
+            emerald: '#10b981',
+            eblue: '#3b82f6',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      -webkit-user-drag: none;
+    }
+    img, canvas {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    body {
+      background-color: #09090b;
+      background-image:
+        radial-gradient(circle at 50% -10%, rgba(245, 185, 66, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(239, 68, 68, 0.07), transparent 40%);
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    @keyframes cardEnter {
+      0% { opacity: 0; transform: translateY(16px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card {
+      animation: cardEnter 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-7px) rotate(-0.4deg); }
+      30% { transform: translateX(7px) rotate(0.4deg); }
+      45% { transform: translateX(-5px); }
+      60% { transform: translateX(5px); }
+      75% { transform: translateX(-2px); }
+    }
+    .shake {
+      animation: screenShake 0.38s ease-in-out;
+    }
+
+    @keyframes goldPulse {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(245, 185, 66, 0.2), 0 0 40px rgba(245, 185, 66, 0.08);
+        border-color: rgba(245, 185, 66, 0.6);
+      }
+      50% {
+        box-shadow: 0 0 32px rgba(245, 185, 66, 0.48), 0 0 64px rgba(245, 185, 66, 0.2);
+        border-color: rgba(245, 185, 66, 0.98);
+      }
+    }
+    .gold-glow {
+      animation: goldPulse 2.2s ease-in-out infinite;
+    }
+
+    @keyframes toastFloat {
+      0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+      15% { opacity: 1; transform: translateY(0) scale(1); }
+      80% { opacity: 1; transform: translateY(-6px) scale(1); }
+      100% { opacity: 0; transform: translateY(-18px) scale(0.95); }
+    }
+    .toast-anim {
+      animation: toastFloat 1.8s ease forwards;
+    }
+
+    /* Ring Controls Touch Feedback */
+    .fight-btn {
+      transition: transform 0.08s ease, filter 0.12s ease, opacity 0.15s ease;
+    }
+    .fight-btn:active, .fight-btn.pressed {
+      transform: scale(0.93) translateY(2px);
+      filter: brightness(1.18);
+    }
+
+    #fight-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      border-radius: 1rem;
+      background: #0d0d12;
+      touch-action: none;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 99px; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start sm:justify-center p-2.5 sm:p-4">
+
+  <!-- Main Container -->
+  <div id="app" class="w-full max-w-lg mx-auto relative">
+
+    <!-- Floating Stat Delta Toast Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap justify-center gap-1.5 w-full max-w-sm px-3 pointer-events-none"></div>
+
+    <!-- Sound Mute Toggle (Always accessible top-right) -->
+    <button id="mute-btn" type="button" title="Sesi Aç/Kapat"
+      class="fixed top-3 right-3 z-50 w-9 h-9 rounded-full bg-ringcard/90 border border-zinc-700/80 flex items-center justify-center text-base shadow-lg hover:border-gold transition active:scale-95">
+      🔊
+    </button>
+
+    <!-- Fight Result Overlay -->
+    <div id="fight-overlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+      <div id="fight-overlay-card" class="w-full max-w-sm bg-ringcard border border-zinc-800 rounded-3xl p-6 text-center shadow-2xl animate-card">
+        <div id="fight-result-emoji" class="text-5xl mb-2">🥊</div>
+        <div id="fight-result-badge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold tracking-widest uppercase mb-2"></div>
+        <h2 id="fight-result-title" class="text-2xl font-black tracking-tight mb-2"></h2>
+        <p id="fight-result-desc" class="text-sm text-zinc-400 leading-relaxed mb-5"></p>
+        <div id="fight-result-stats" class="flex flex-wrap justify-center gap-2 mb-6"></div>
+        <button id="fight-continue-btn" class="w-full py-3.5 rounded-2xl font-extrabold text-sm tracking-wide bg-gold text-black hover:brightness-110 active:scale-[0.98] transition">
+          KARİYERE DEVAM ET
+        </button>
+      </div>
+    </div>
+
+    <!-- Copy Toast -->
+    <div id="copy-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-emerald text-black font-bold text-xs px-4 py-2.5 rounded-full shadow-lg">
+      Kariyer özeti kopyalandı! Paylaşmaya hazır.
+    </div>
+
+    <!-- ==================== 1. START SCREEN ==================== -->
+    <section id="screen-start" class="animate-card flex flex-col gap-5 py-4 sm:py-6 max-w-md mx-auto">
+      <div class="text-center space-y-1.5">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/10 border border-gold/25 text-gold text-[11px] font-bold tracking-widest uppercase mb-1">
+          <span>🥊</span> Canlı 2D Boks Kariyeri
+        </div>
+        <h1 class="text-5xl sm:text-6xl font-black tracking-tighter text-white leading-none">
+          RİNG<span class="text-gold">.</span>
+        </h1>
+        <p class="text-sm sm:text-base font-medium text-zinc-400 tracking-wide">
+          Sokaktan Zirveye
+        </p>
+      </div>
+
+      <div class="bg-ringcard border border-zinc-800/80 rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label for="input-name" class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+              Boksör Adı
+            </label>
+            <input id="input-name" type="text" maxlength="18" placeholder="Ahmet"
+              class="w-full bg-ringbg border border-zinc-700/80 focus:border-gold focus:outline-none rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-zinc-500 transition" />
+          </div>
+          <div>
+            <label for="input-nick" class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+              Lakap <span class="text-zinc-600 font-normal">(İsteğe bağlı)</span>
+            </label>
+            <input id="input-nick" type="text" maxlength="18" placeholder="Örn: Demir Yumruk"
+              class="w-full bg-ringbg border border-zinc-700/80 focus:border-gold focus:outline-none rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-zinc-500 transition" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">
+            Dövüş Stili
+          </label>
+          <div class="grid grid-cols-3 gap-2" id="style-selector">
+            <button type="button" data-style="puncher"
+              class="style-btn active-style flex flex-col items-center p-2.5 rounded-2xl border-2 border-eblue bg-eblue/10 text-center transition active:scale-95">
+              <span class="text-2xl mb-1">💥</span>
+              <span class="text-xs font-extrabold text-white">Yumrukçu</span>
+              <span class="text-[10px] font-bold text-eblue mt-0.5">+Güç / Hasar</span>
+            </button>
+            <button type="button" data-style="technician"
+              class="style-btn flex flex-col items-center p-2.5 rounded-2xl border-2 border-zinc-800 bg-ringbg text-center transition active:scale-95">
+              <span class="text-2xl mb-1">🛡️</span>
+              <span class="text-xs font-extrabold text-white">Teknikçi</span>
+              <span class="text-[10px] font-bold text-crimson mt-0.5">+Sağlık / Blok</span>
+            </button>
+            <button type="button" data-style="showman"
+              class="style-btn flex flex-col items-center p-2.5 rounded-2xl border-2 border-zinc-800 bg-ringbg text-center transition active:scale-95">
+              <span class="text-2xl mb-1">👑</span>
+              <span class="text-xs font-extrabold text-white">Şovmen</span>
+              <span class="text-[10px] font-bold text-gold mt-0.5">+Şöhret / Hız</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="start-btn"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-gold to-amber-500 text-black font-black text-sm tracking-widest uppercase shadow-lg shadow-gold/25 hover:brightness-110 active:scale-[0.98] transition mt-1">
+          RİNGE ÇIK
+        </button>
+      </div>
+
+      <p class="text-center text-[11px] text-zinc-500">
+        17 yaşında başla · Kararlarını ver · Canlı maçlarda rakibini devir!
+      </p>
+    </section>
+
+    <!-- ==================== 2. TOP HUD (SHARED: CAREER & FIGHT) ==================== -->
+    <div id="shared-hud" class="hidden flex-col gap-2.5 mb-2.5">
+      <header class="bg-ringcard border border-zinc-800/80 rounded-2xl p-3 shadow-lg">
+        <div class="flex items-center justify-between gap-2 mb-2.5 pr-8 sm:pr-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h2 id="hud-name" class="text-base font-black font-display tracking-wide text-white truncate">Ahmet</h2>
+              <span id="hud-nick" class="text-[11px] font-semibold text-gold/90 truncate"></span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+              <span id="hud-age" class="text-xs font-bold text-zinc-400">17 Yaş</span>
+              <span class="text-zinc-700">•</span>
+              <span id="hud-rank" class="text-xs font-extrabold text-gold">#50 Sıra</span>
+              <span class="text-zinc-700">•</span>
+              <span id="hud-record" class="text-xs font-bold text-zinc-300">0G - 0M - 0KO</span>
+            </div>
+          </div>
+          <div id="hud-belt" class="shrink-0 px-2.5 py-1 rounded-xl bg-zinc-800 border border-zinc-700 text-[10px] font-extrabold uppercase tracking-wider text-zinc-200">
+            Sokak / Amatör
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2">
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-1">
+              <span class="text-eblue">💪 Güç</span>
+              <span id="stat-power-val" class="text-zinc-200">50</span>
+            </div>
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden border border-zinc-800">
+              <div id="stat-power-bar" class="h-full bg-eblue rounded-full transition-all duration-300" style="width: 50%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-1">
+              <span class="text-crimson">❤️ Sağlık</span>
+              <span id="stat-health-val" class="text-zinc-200">85</span>
+            </div>
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden border border-zinc-800">
+              <div id="stat-health-bar" class="h-full bg-crimson rounded-full transition-all duration-300" style="width: 85%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-1">
+              <span class="text-emerald">💵 Para</span>
+              <span id="stat-money-val" class="text-zinc-200">$1.000</span>
+            </div>
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden border border-zinc-800">
+              <div id="stat-money-bar" class="h-full bg-emerald rounded-full transition-all duration-300" style="width: 15%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold mb-1">
+              <span class="text-gold">⭐ Şöhret</span>
+              <span id="stat-fame-val" class="text-zinc-200">10</span>
+            </div>
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden border border-zinc-800">
+              <div id="stat-fame-bar" class="h-full bg-gold rounded-full transition-all duration-300" style="width: 10%"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+    </div>
+
+    <!-- ==================== 3. CAREER EVENT SCREEN ==================== -->
+    <section id="screen-career" class="hidden flex-col gap-3 max-w-md mx-auto w-full">
+      <div class="flex items-center gap-2">
+        <button id="open-gym-btn" type="button"
+          class="flex-1 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-gold/40 text-gold text-xs font-extrabold tracking-wide transition active:scale-95">
+          🏋️ SPOR SALONU / MAĞAZA
+        </button>
+        <button id="side-fight-btn" type="button"
+          class="py-2.5 px-3 rounded-xl bg-emerald/15 hover:bg-emerald/25 border border-emerald/50 text-emerald text-xs font-extrabold tracking-wide transition active:scale-95">
+          💰 Ek Maç
+        </button>
+      </div>
+
+      <!-- Gym / Shop Panel (Collapsible) -->
+      <div id="gym-panel" class="hidden bg-ringcard border border-gold/40 rounded-2xl p-3.5 shadow-xl space-y-2 animate-card">
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+          <span class="text-xs font-black font-display tracking-wider text-gold uppercase">Spor Salonu Geliştirmeleri</span>
+          <button id="close-gym-btn" type="button" class="text-xs text-zinc-400 hover:text-white font-bold">✕ Kapat</button>
+        </div>
+        <div id="gym-items" class="grid grid-cols-1 gap-2"></div>
+      </div>
+
+      <main id="event-card" class="bg-ringcard border border-zinc-800/90 rounded-3xl p-5 shadow-2xl flex flex-col justify-between min-h-[360px] animate-card">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span id="card-tag" class="px-2.5 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+              ANTRENMAN
+            </span>
+            <span id="card-turn" class="text-[11px] font-semibold text-zinc-500">
+              Tur 1
+            </span>
+          </div>
+
+          <div class="flex justify-center my-4">
+            <div class="w-20 h-20 rounded-3xl bg-ringbg border border-zinc-800 flex items-center justify-center text-4xl shadow-inner">
+              <span id="card-icon">🥊</span>
+            </div>
+          </div>
+
+          <h3 id="card-title" class="text-xl font-black text-white text-center tracking-tight mb-2 leading-snug">
+            Salonda İlk Gün
+          </h3>
+          <p id="card-desc" class="text-sm text-zinc-400 text-center leading-relaxed px-1">
+            Antrenörün seni süzüyor. Hazırsan başlıyoruz.
+          </p>
+        </div>
+
+        <div id="card-actions" class="mt-6 flex flex-col gap-2.5"></div>
+      </main>
+
+      <div class="bg-ringcard/70 border border-zinc-800/60 rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs text-zinc-400 overflow-hidden">
+        <span class="text-gold shrink-0">⚡</span>
+        <span id="last-log" class="truncate">Kariyerin başladı. Kemerler seni bekliyor!</span>
+      </div>
+    </section>
+
+    <!-- ==================== 4. LIVE 2D BOXING ARENA (CANVAS) ==================== -->
+    <section id="screen-fight" class="hidden flex-col gap-2.5 w-full animate-card">
+      <!-- Match Header & Bars -->
+      <div class="bg-ringcard border border-zinc-800 rounded-2xl p-3 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="w-[41%]">
+            <div class="flex justify-between items-baseline mb-1">
+              <span id="f-player-name" class="text-xs font-black text-gold truncate">SEN</span>
+              <span id="f-player-hp-txt" class="text-[10px] font-bold text-zinc-300">100</span>
+            </div>
+            <div class="h-3 bg-ringbg rounded-full overflow-hidden border border-zinc-700">
+              <div id="f-player-hp-bar" class="h-full bg-gradient-to-r from-emerald to-lime-400 transition-all duration-100" style="width: 100%"></div>
+            </div>
+            <!-- Stamina Bar -->
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden mt-1 border border-zinc-800">
+              <div id="f-player-st-bar" class="h-full bg-eblue transition-all duration-75" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Round Timer -->
+          <div class="text-center shrink-0">
+            <div id="f-title-badge" class="text-[9px] font-black uppercase tracking-widest text-gold mb-0.5">MAÇ</div>
+            <div id="f-timer" class="text-lg font-black text-white bg-ringbg px-2.5 py-0.5 rounded-lg border border-zinc-700 leading-tight">
+              60
+            </div>
+          </div>
+
+          <div class="w-[41%]">
+            <div class="flex justify-between items-baseline mb-1">
+              <span id="f-opp-hp-txt" class="text-[10px] font-bold text-zinc-300">100</span>
+              <span id="f-opp-name" class="text-xs font-black text-crimson truncate">RAKİP</span>
+            </div>
+            <div class="h-3 bg-ringbg rounded-full overflow-hidden border border-zinc-700">
+              <div id="f-opp-hp-bar" class="h-full bg-gradient-to-l from-crimson to-orange-500 ml-auto transition-all duration-100" style="width: 100%"></div>
+            </div>
+            <!-- Opponent Stamina / Telegraph Bar -->
+            <div class="h-1.5 bg-ringbg rounded-full overflow-hidden mt-1 border border-zinc-800">
+              <div id="f-opp-st-bar" class="h-full bg-amber-500 ml-auto transition-all duration-75" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HTML5 Live Boxing Canvas -->
+        <div class="relative rounded-2xl overflow-hidden border border-zinc-700/80 shadow-inner">
+          <canvas id="fight-canvas" width="640" height="400"></canvas>
+          <!-- Telegraph Warning Pill -->
+          <div id="telegraph-badge" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-crimson/90 text-white text-[11px] font-black tracking-widest uppercase shadow-lg animate-pulse pointer-events-none">
+            ⚠️ BLOK AL! (BOŞLUK)
+          </div>
+        </div>
+
+        <!-- Interactive Controls (Mobile Buttons + PC Key Hints) -->
+        <div class="grid grid-cols-5 gap-1.5 mt-3">
+          <button id="btn-dodge-l" type="button"
+            class="fight-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-zinc-800 border border-zinc-600/80 text-white shadow-md">
+            <span class="text-base mb-0.5">⬅️</span>
+            <span class="text-[10px] font-black leading-tight">SOL KAÇ</span>
+            <span class="text-[9px] font-bold text-zinc-400 mt-0.5">[A]</span>
+          </button>
+
+          <button id="btn-block" type="button"
+            class="fight-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-emerald/20 border border-emerald/60 text-white shadow-md">
+            <span class="text-base mb-0.5">🛡️</span>
+            <span class="text-[10px] font-black leading-tight">BLOK</span>
+            <span class="text-[9px] font-bold text-emerald mt-0.5">[S]</span>
+          </button>
+
+          <button id="btn-dodge-r" type="button"
+            class="fight-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-zinc-800 border border-zinc-600/80 text-white shadow-md">
+            <span class="text-base mb-0.5">➡️</span>
+            <span class="text-[10px] font-black leading-tight">SAĞ KAÇ</span>
+            <span class="text-[9px] font-bold text-zinc-400 mt-0.5">[D]</span>
+          </button>
+
+          <button id="btn-jab" type="button"
+            class="fight-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-eblue/20 border border-eblue/60 text-white shadow-md">
+            <span class="text-base mb-0.5">🥊</span>
+            <span class="text-[10px] font-black leading-tight">KROŞE</span>
+            <span class="text-[9px] font-bold text-eblue mt-0.5">[J / SPC]</span>
+          </button>
+
+          <button id="btn-upper" type="button"
+            class="fight-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gold/20 border border-gold/60 text-white shadow-md">
+            <span class="text-base mb-0.5">🔥</span>
+            <span class="text-[10px] font-black leading-tight">APARKAT</span>
+            <span class="text-[9px] font-bold text-gold mt-0.5">[K]</span>
+          </button>
+        </div>
+
+        <p class="text-center text-[10px] text-zinc-500 mt-2">
+          Rakip <span class="text-crimson font-bold">kırmızı parladığında</span> <span class="text-gold font-bold">A / D</span> ile kaçın veya <span class="text-emerald font-bold">S</span> ile blok al, hemen <span class="text-eblue font-bold">J</span> / <span class="text-gold font-bold">K</span> kontrası indir!
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 5. END OF CAREER POSTER ==================== -->
+    <section id="screen-end" class="hidden flex-col gap-4 py-3 animate-card max-w-md mx-auto w-full">
+      <div id="poster-card" class="bg-ringcard border-2 border-zinc-700 rounded-3xl p-6 shadow-2xl relative overflow-hidden">
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+          <span class="text-xs font-black tracking-widest text-gold uppercase">RİNG: KARİYER ÖZETİ</span>
+          <span id="end-age-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">
+            38 Yaşında Emekli
+          </span>
+        </div>
+
+        <div class="text-center mb-5">
+          <div id="end-trophy" class="text-5xl mb-2">🏆</div>
+          <h2 id="end-name" class="text-3xl font-black text-white tracking-tight">Ahmet</h2>
+          <p id="end-legacy" class="text-sm font-extrabold text-gold uppercase tracking-wider mt-1">
+            Efsane Dünya Şampiyonu
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mb-5">
+          <div class="bg-ringbg border border-zinc-800 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold text-zinc-500 uppercase">Maç Karnesi</div>
+            <div id="end-record" class="text-base font-black text-white mt-0.5">0G - 0M - 0KO</div>
+          </div>
+          <div class="bg-ringbg border border-zinc-800 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold text-zinc-500 uppercase">En Yüksek Kemer</div>
+            <div id="end-belt" class="text-sm font-black text-gold mt-1">Amatör</div>
+          </div>
+          <div class="bg-ringbg border border-zinc-800 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold text-zinc-500 uppercase">Zirve Şöhret</div>
+            <div id="end-fame" class="text-base font-black text-eblue mt-0.5">0</div>
+          </div>
+          <div class="bg-ringbg border border-zinc-800 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold text-zinc-500 uppercase">Toplam Kazanç</div>
+            <div id="end-money" class="text-base font-black text-emerald mt-0.5">$0</div>
+          </div>
+        </div>
+
+        <div class="bg-ringbg border border-zinc-800 rounded-2xl p-3.5">
+          <div class="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
+            Kariyerden Unutulmaz Anlar
+          </div>
+          <ul id="end-highlights" class="space-y-1.5 text-xs text-zinc-300"></ul>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="copy-btn"
+          class="py-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-extrabold text-xs tracking-wider uppercase active:scale-[0.98] transition">
+          📋 Sonucu Kopyala
+        </button>
+        <button id="restart-btn"
+          class="py-3.5 rounded-2xl bg-gold hover:brightness-110 text-black font-black text-xs tracking-wider uppercase active:scale-[0.98] transition">
+          🔄 Yeni Kariyer
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== GAME SCRIPT ==================== -->
+  <script>
+    // ---------- KORUMA & ALAN ADI KİLİDİ (DOMAIN LOCK) ----------
+    // İleride kendi özel alan adını (ör: 'benimoyunum.com') buraya ekleyebilirsin.
+    const ALLOWED_DOMAINS = [
+      '',
+      'localhost',
+      '127.0.0.1',
+      '.vercel.app',
+      '.github.io',
+      '.googleusercontent.com'
+    ];
+
+    (function initProtection() {
+      const host = (window.location.hostname || '').toLowerCase();
+      const isAllowed = ALLOWED_DOMAINS.some((allowed) => {
+        if (allowed === '') return host === '';
+        if (allowed.startsWith('.')) return host.endsWith(allowed);
+        return host === allowed;
+      });
+
+      if (!isAllowed) {
+        document.body.innerHTML = `
+          <div style="min-height:100vh;width:100%;display:flex;align-items:center;justify-content:center;background:#09090b;color:#f4f4f5;font-family:'Inter',system-ui,sans-serif;padding:24px;text-align:center;">
+            <div style="max-width:420px;width:100%;background:#131317;border:2px solid rgba(245,185,66,0.55);border-radius:24px;padding:32px;box-shadow:0 0 40px rgba(245,185,66,0.18);">
+              <div style="font-size:48px;margin-bottom:12px;">🔒</div>
+              <h1 style="font-size:22px;font-weight:900;color:#f5b942;margin:0 0 10px 0;letter-spacing:-0.02em;">Yetkisiz Kullanım Tespit Edildi</h1>
+              <p style="font-size:14px;color:#a1a1aa;line-height:1.6;margin:0;">Bu oyun yalnızca resmi adresinde çalışır.</p>
+            </div>
+          </div>
+        `;
+        throw new Error('Unauthorized domain.');
+      }
+
+      // Sağ tık (contextmenu) engeli
+      document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      // Sürükleme (drag) engeli
+      document.addEventListener('dragstart', (e) => {
+        e.preventDefault();
+      });
+
+      // F12, Ctrl+Shift+I/J/C, Ctrl+U ve Cmd+Option+I engeli
+      document.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toLowerCase();
+        const isF12 = e.key === 'F12' || e.keyCode === 123;
+        const isCtrlShiftInspect = e.ctrlKey && e.shiftKey && (key === 'i' || key === 'j' || key === 'c');
+        const isCtrlU = e.ctrlKey && !e.shiftKey && key === 'u';
+        const isCmdOptionI = e.metaKey && e.altKey && key === 'i';
+
+        if (isF12 || isCtrlShiftInspect || isCtrlU || isCmdOptionI) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    })();
+
+    // ---------- WEB AUDIO SYNTHESIZER (No external URLs) ----------
+    const Sound = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      },
+      playPunch(heavy = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = heavy ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(heavy ? 150 : 210, now);
+        osc.frequency.exponentialRampToValueAtTime(heavy ? 36 : 55, now + (heavy ? 0.14 : 0.09));
+        gain.gain.setValueAtTime(heavy ? 0.32 : 0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.16 : 0.1));
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      },
+      playBlock() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.07);
+        gain.gain.setValueAtTime(0.14, now);
+    // ---------- CAREER STATE (5-TIER PROGRESSION) ----------
+    const state = {
+      name: 'Ahmet',
+      nick: '',
+      style: 'puncher',
+      age: 17,
+      turn: 1,
+      rank: 50,         // Starts at #50, goal is #1
+      tier: 1,          // 1: Sokak, 2: Ulusal, 3: Avrupa, 4: Dünya Sıralaması, 5: Dünya Şampiyonu
+      power: 50,
+      health: 85,
+      money: 1000,
+      fame: 10,
+      wins: 0,
+      losses: 0,
+      kos: 0,
+      beltLevel: 0,     // 0: Amatör, 1: Türkiye Kemeri, 2: Avrupa Kemeri, 3: Dünya Ağır Siklet Kemeri
+      peakFame: 10,
+      peakRank: 50,
+      totalEarned: 1000,
+      upgrades: { power: 0, reflex: 0, chin: 0, stamina: 0 },
+      highlights: [],
+      usedEvents: new Set(),
+      isGameOver: false,
+      isSideFight: false
+    };
+
+    const TIERS = [
+      { id: 1, name: 'Sokak / Amatör', minRank: 25, maxRank: 50, beltName: null, badgeClass: 'bg-zinc-800 border-zinc-700 text-zinc-300' },
+      { id: 2, name: 'Ulusal Lig', minRank: 12, maxRank: 24, beltName: 'Türkiye Kemeri', badgeClass: 'bg-eblue/15 border-eblue/40 text-eblue' },
+      { id: 3, name: 'Avrupa Şampiyonası', minRank: 5, maxRank: 11, beltName: 'Avrupa Kemeri', badgeClass: 'bg-purple-500/15 border-purple-400/40 text-purple-300' },
+      { id: 4, name: 'Dünya Sıralaması', minRank: 2, maxRank: 4, beltName: null, badgeClass: 'bg-orange-500/15 border-orange-400/40 text-orange-300' },
+      { id: 5, name: 'Dünya Şampiyonu', minRank: 1, maxRank: 1, beltName: 'Dünya Ağır Siklet Kemeri', badgeClass: 'bg-gold/15 border-gold/60 text-gold' }
+    ];
+
+    const BELTS = [
+      { name: 'Amatör', badgeClass: 'bg-zinc-800 border-zinc-700 text-zinc-300' },
+      { name: 'Türkiye Kemeri', badgeClass: 'bg-eblue/15 border-eblue/40 text-eblue' },
+      { name: 'Avrupa Kemeri', badgeClass: 'bg-purple-500/15 border-purple-400/40 text-purple-300' },
+      { name: 'Dünya Ağır Siklet Kemeri', badgeClass: 'bg-gold/15 border-gold/60 text-gold' }
+    ];
+
+    const GYM_ITEMS = [
+      { key: 'power', label: 'Yumruk Gücü', desc: 'Yumruk hasarını artırır', baseCost: 2500, icon: '💥' },
+      { key: 'reflex', label: 'Refleks & Hız', desc: 'Kaçınma penceresi & kondisyon dolumu', baseCost: 3000, icon: '⚡' },
+      { key: 'chin', label: 'Çene Dayanıklılığı', desc: 'Maksimum maç canını (HP) yükseltir', baseCost: 2800, icon: '🧱' },
+      { key: 'stamina', label: 'Kondisyon', desc: 'Maksimum nefes / stamina kapasitesi', baseCost: 2600, icon: '🫁' },
+      { key: 'heal', label: 'Fizyoterapi & Tedavi', desc: '+28 Sağlık yeniler', baseCost: 2000, icon: '🩹' }
+    ];
+
+    const STYLES = {
+      puncher: { label: 'Yumrukçu', power: 58, health: 80, fame: 8 },
+      technician: { label: 'Teknikçi', power: 48, health: 92, fame: 8 },
+      showman: { label: 'Şovmen', power: 46, health: 80, fame: 22 }
+    };
+
+    const OPPONENTS = [
+      // Tier 1: Sokak / Amatör
+      { tier: 1, name: 'Kerem "Bıçak" Yılmaz', short: 'KEREM', color: '#71717a', glove: '#52525b', power: 38, hp: 82, speed: 1.0, combo: 0, feint: 0 },
+      { tier: 1, name: 'Yılmaz "Tank" Demir', short: 'YILMAZ', color: '#ef4444', glove: '#dc2626', power: 44, hp: 92, speed: 0.96, combo: 0, feint: 0 },
+      // Tier 2: Ulusal Lig
+      { tier: 2, name: 'Korkusuz Murat', short: 'MURAT', color: '#f97316', glove: '#ea580c', power: 54, hp: 108, speed: 0.88, combo: 0.2, feint: 0 },
+      { tier: 2, name: 'Hasan "Kaya" Aksoy (Şamp.)', short: 'HASAN', color: '#eab308', glove: '#ca8a04', power: 60, hp: 122, speed: 0.82, combo: 0.28, feint: 0.1, isBoss: true },
+      // Tier 3: Avrupa Şampiyonası
+      { tier: 3, name: 'Viktor "Buz" Petrov', short: 'VIKTOR', color: '#38bdf8', glove: '#0284c7', power: 67, hp: 132, speed: 0.76, combo: 0.35, feint: 0.22 },
+      { tier: 3, name: 'Marco "El Toro" (Şamp.)', short: 'MARCO', color: '#a855f7', glove: '#9333ea', power: 74, hp: 146, speed: 0.72, combo: 0.42, feint: 0.3, isBoss: true },
+      // Tier 4 & 5: Dünya Sıralaması & Şampiyon
+      { tier: 4, name: 'Diego "Gölge" Cruz', short: 'DIEGO', color: '#ec4899', glove: '#db2777', power: 82, hp: 158, speed: 0.66, combo: 0.5, feint: 0.35 },
+      { tier: 5, name: 'Tyson "Çelik" Carter (Şamp.)', short: 'CARTER', color: '#f5b942', glove: '#d97706', power: 92, hp: 180, speed: 0.60, combo: 0.58, feint: 0.42, isBoss: true }
+    ];
+
+    // 22+ Interactive Turkish Career Events
+    const EVENT_POOL = [
+      {
+        id: 'sparring_hard', tag: 'ANTRENMAN', icon: '🥊', title: 'Sert Sparring Günü',
+        desc: 'Salondaki en iri ağır sıklet seninle korumasız sparring yapmak istiyor.',
+        choices: [
+          { text: 'Eldivenleri tak ve gir', hint: '↑ Güç  ↓ Sağlık', effect: { power: 10, health: -10, fame: 4 }, log: 'Sert sparringde yumruklarını kanıtladın.' },
+          { text: 'Teknik çalışmayı seç', hint: '↑ Sağlık  • Dengeli', effect: { power: 4, health: 6 }, log: 'Akıllı davranıp kendini sakatlamadın.' }
+        ]
+      },
+      {
+        id: 'shady_sponsor', tag: 'MENAJER', icon: '💼', title: 'Şüpheli Sponsor Teklifi',
+        desc: 'Adı pek temiz olmayan bir bahis sitesi, şortuna reklam alman için yüklü nakit teklif ediyor.',
+        choices: [
+          { text: 'Parayı al, geç', hint: '↑↑ Para  ↓ Şöhret', effect: { money: 8500, fame: -10 }, log: 'Şüpheli sponsorla cep doldu ama tepki çektin.' },
+          { text: 'İmajım daha önemli, reddet', hint: '↑ Şöhret', effect: { fame: 8 }, log: 'Temiz duruşun taraftarların hoşuna gitti.' }
+        ]
+      },
+      {
+        id: 'night_club', tag: 'MAGAZİN', icon: '🎉', title: 'Gece Kulübü Daveti',
+        desc: 'Ünlü bir rapçi seni VIP locasına çağırdı. Sabaha kadar eğlence var ama yarın idman var.',
+        choices: [
+          { text: 'Sabaha kadar kop!', hint: '↑ Şöhret  ↓ Sağlık', effect: { fame: 12, health: -9, money: -1500 }, log: 'Gece kulübü fotoların magazine düştü.' },
+          { text: 'Evde kal, erken uyu', hint: '↑ Sağlık  ↑ Güç', effect: { health: 9, power: 3 }, log: 'Disiplinini korudun, sabah dinç uyandın.' }
+        ]
+      },
+      {
+        id: 'weight_cut', tag: 'SPOR HAYATI', icon: '⚖️', title: 'Kilo Düşme Krizi',
+        desc: 'Tartıya 24 saat kaldı ve 2 kilon fazla! Saunada ter atmak seni bitirebilir.',
+        choices: [
+          { text: 'Saunada dişini sık', hint: '↑ Güç  ↓ Sağlık', effect: { power: 8, health: -11 }, log: 'Zorlu kilo düşme süreci vücudunu yıprattı.' },
+          { text: 'Üst sıklette dövüş', hint: '↑ Sağlık  ↓ Şöhret', effect: { health: 6, fame: -4, power: -2 }, log: 'Üst sıklete geçtin, rahat ama riskli.' }
+        ]
+      },
+      {
+        id: 'viral_tiktok', tag: 'MAGAZİN', icon: '📱', title: 'Viral TikTok Videosu',
+        desc: 'Gölge boksu yaptığın video keşfete düştü! Herkes meydan okuma bekliyor.',
+        choices: [
+          { text: 'Rakibe sert diss at', hint: '↑↑ Şöhret  ↑ Güç', effect: { fame: 16, power: 2 }, log: 'TikTok diss videon milyonlar izlendi!' },
+          { text: 'Sadece antrenman paylaş', hint: '↑ Güç  ↑ Şöhret', effect: { fame: 7, power: 5 }, log: 'Mütevazı videon çok beğenildi.' }
+        ]
+      },
+      {
+        id: 'trainer_change', tag: 'ANTRENMAN', icon: '👴', title: 'Efsane Antrenör Teklifi',
+        desc: 'Eski bir dünya şampiyonunun koçu seninle çalışmak istiyor ama ücreti tuzlu.',
+        choices: [
+          { text: 'Paraya kıy ve anlaş', hint: '↑↑ Güç  ↓ Para', effect: { power: 13, money: -6000, health: 4 }, log: 'Efsane koçla tekniğin seviye atladı.' },
+          { text: 'Eski hocamla devam', hint: '↑ Sağlık  ↑ Şöhret', effect: { health: 5, fame: 3 }, log: 'Vefalı davranıp eski hocanla kaldın.' }
+        ]
+      },
+      {
+        id: 'charity_event', tag: 'MAGAZİN', icon: '❤️', title: 'Çocuklar İçin Gösteri Maçı',
+        desc: 'Mahalledeki gençler için ücretsiz bir gösteri maçı düzenleniyor.',
+        choices: [
+          { text: 'Ringe çık, şov yap', hint: '↑↑ Şöhret  ↑ Sağlık', effect: { fame: 14, health: 3 }, log: 'Gösteri maçı seni halkın kahramanı yaptı.' },
+          { text: 'Yorgunum, katılma', hint: '↑ Para  ↓ Şöhret', effect: { money: 2000, fame: -6 }, log: 'Fırsatı kaçırdın, insanlar biraz kırıldı.' }
+        ]
+      },
+      {
+        id: 'wrist_pain', tag: 'SAKATLIK', icon: '🩹', title: 'Bilek Ağrısı',
+        desc: 'Kum torbasında sağ bileğinde keskin bir sızı hissettin.',
+        choices: [
+          { text: 'Ağrı kesiciyle devam', hint: '↑ Güç  ↓↓ Sağlık', effect: { power: 7, health: -14 }, log: 'Bileğini zorladın, dikkatli ol.' },
+          { text: 'Tedaviye odaklan', hint: '↑↑ Sağlık  ↓ Para', effect: { health: 14, money: -2500 }, log: 'Fizik tedaviyle bileğin sapasağlam oldu.' }
+        ]
+      },
+      {
+        id: 'energy_drink', tag: 'MENAJER', icon: '⚡', title: 'Enerji İçeceği Reklamı',
+        desc: 'Yeni bir enerji içeceği markası yüzü olmanı istiyor.',
+        choices: [
+          { text: 'Anlaşmayı imzala', hint: '↑ Para  ↑ Şöhret', effect: { money: 7000, fame: 8, health: -2 }, log: 'Reklam filmin her yerde dönüyor!' },
+          { text: 'İdmanları aksatma', hint: '↑ Güç  ↑ Sağlık', effect: { power: 5, health: 4 }, log: 'Tamamen boksa odaklandın.' }
+        ]
+      },
+      {
+        id: 'illegal_offer', tag: 'MENAJER', icon: '🕶️', title: 'Karanlık Teklif',
+        desc: 'Bir sonraki maçta yere yatarsan sana dev bir zarf verileceğini fısıldadılar.',
+        choices: [
+          { text: 'Zarfı kabul et', hint: '↑↑↑ Para  ↓↓ Şöhret', effect: { money: 18000, fame: -20 }, log: 'Şike söylentileri adını kirletti.' },
+          { text: 'Reddet ve kov', hint: '↑↑ Şöhret  ↑ Güç', effect: { fame: 15, power: 5 }, log: 'Onurunu satmadın, efsane yolundasın.' }
+        ]
+      },
+      {
+        id: 'mountain_camp', tag: 'ANTRENMAN', icon: '⛰️', title: 'Yüksek Rakım Kampı',
+        desc: 'Uludağ’da 3 haftalık ağır kondisyon kampı fırsatı var.',
+        choices: [
+          { text: 'Kampa git', hint: '↑↑ Güç  ↓ Para', effect: { power: 14, health: -4, money: -4500 }, log: 'Yüksek rakım kampı nefesini açtı.' },
+          { text: 'Şehirde kal', hint: '↑ Sağlık', effect: { health: 6 }, log: 'Şehirdeki rutininle formda kaldın.' }
+        ]
+      },
+      {
+        id: 'private_chef', tag: 'SPOR HAYATI', icon: '🥗', title: 'Özel Diyetisyen',
+        desc: 'Beslenme uzmanı sana özel protein programı hazırlamayı teklif ediyor.',
+        choices: [
+          { text: 'Programa başla', hint: '↑ Sağlık  ↑ Güç  ↓ Para', effect: { health: 12, power: 6, money: -3500 }, log: 'Vücudun makine gibi çalışmaya başladı.' },
+          { text: 'Kendi yemeğimi yaparım', hint: '• Dengeli', effect: { health: 3, money: 600 }, log: 'Kendi düzeninle devam ettin.' }
+        ]
+      },
+      {
+        id: 'podcast_invite', tag: 'MAGAZİN', icon: '🎙️', title: 'Popüler Podcast Yayını',
+        desc: 'En çok dinlenen spor podcastine davet edildin.',
+        choices: [
+          { text: 'Hepsine meydan oku', hint: '↑↑ Şöhret', effect: { fame: 13, power: 2 }, log: 'Sözlerin tüm ülkede gündem oldu.' },
+          { text: 'Saygılı konuş', hint: '↑ Şöhret  ↑ Sağlık', effect: { fame: 6, health: 4 }, log: 'Efendi tavrın büyük takdir topladı.' }
+        ]
+      },
+      {
+        id: 'press_faceoff', tag: 'MAGAZİN', icon: '📸', title: 'Tartı ve Yüzleşme',
+        desc: 'Kameralar önünde rakibin burnunun dibine girip omzunla itti.',
+        choices: [
+          { text: 'Sen de sertçe it!', hint: '↑↑ Şöhret  ↓ Sağlık', effect: { fame: 15, health: -5 }, log: 'Yüzleşmedeki arbede viral oldu.' },
+          { text: 'Soğukça gözlerine bak', hint: '↑ Şöhret  ↑ Güç', effect: { fame: 8, power: 4 }, log: 'Buz gibi bakışların rakibini ürküttü.' }
+        ]
+      },
+      {
+        id: 'spa_recovery', tag: 'SPOR HAYATI', icon: '🧖', title: 'Lüks Spa & Masaj',
+        desc: 'Ağır maç haftasından sonra kasların taş gibi.',
+        choices: [
+          { text: 'Kendini şımart', hint: '↑↑ Sağlık  ↓ Para', effect: { health: 16, money: -2800 }, log: 'Spa sonrası sıfır kilometre oldun.' },
+          { text: 'Evde buz banyosu yap', hint: '↑ Sağlık', effect: { health: 8 }, log: 'Ucuz ama etkili çözüm!' }
+        ]
+      },
+      {
+        id: 'new_gloves', tag: 'ANTRENMAN', icon: '🧤', title: 'Özel Yapım Eldiven',
+        desc: 'Japonya’dan özel deri eldivenler geldi.',
+        choices: [
+          { text: 'Satın al', hint: '↑ Güç  ↓ Para', effect: { power: 9, money: -4000, health: 3 }, log: 'Yeni eldivenlerinle yumrukların hızlandı.' },
+          { text: 'Eskilerle idare et', hint: '• Ekonomik', effect: { power: 2 }, log: 'Mevcut ekipmanlarınla çalıştın.' }
+        ]
+      },
+      {
+        id: 'youtube_doc', tag: 'MAGAZİN', icon: '🎬', title: 'Mini Belgesel Çekimi',
+        desc: 'Hayatını anlatan kısa bir belgesel çekmek istiyorlar.',
+        choices: [
+          { text: 'Kabul et', hint: '↑↑ Şöhret  ↑ Para', effect: { fame: 18, money: 3000 }, log: 'Belgeselin YouTube’da trendlere girdi!' },
+          { text: 'Şimdi sırası değil', hint: '↑ Güç', effect: { power: 4 }, log: 'Dikkatini dağıtmadın.' }
+        ]
+      },
+      {
+        id: 'footwork_drill', tag: 'ANTRENMAN', icon: '👟', title: 'Ayak Oyunu Çalışması',
+        desc: 'İp atlama ve merdiven idmanı seni ringde dans ettirecek.',
+        choices: [
+          { text: 'Ekstra 1 saat çalış', hint: '↑ Güç  ↓ Sağlık', effect: { power: 9, health: -4 }, log: 'Ayakların eskisinden çok daha seri.' },
+          { text: 'Normal tempoda bırak', hint: '↑ Sağlık', effect: { health: 6, power: 2 }, log: 'Enerjini idareli kullandın.' }
+        ]
+      },
+      {
+        id: 'fan_meetup', tag: 'MAGAZİN', icon: '🤝', title: 'İmza Günü',
+        desc: 'Bir AVM seni imza gününe çağırdı. Yüzlerce hayranın bekliyor.',
+        choices: [
+          { text: 'Saatlerce fotoğraf çekil', hint: '↑ Şöhret  ↑ Para', effect: { fame: 11, money: 3500 }, log: 'Hayranlarınla harika bir gün geçirdin.' },
+          { text: 'Kısa tutup kaç', hint: '↑ Sağlık  ↓ Şöhret', effect: { health: 4, fame: -5 }, log: 'Biraz mesafeli göründün.' }
+        ]
+      },
+      {
+        id: 'mental_coach', tag: 'SPOR HAYATI', icon: '🧠', title: 'Mental Koç Desteği',
+        desc: 'Bir spor psikoloğu seninle çalışmak istiyor.',
+        choices: [
+          { text: 'Seanslara başla', hint: '↑ Sağlık  ↑ Güç  ↓ Para', effect: { health: 10, power: 5, money: -2500 }, log: 'Zihinsel olarak kaya gibi oldun.' },
+          { text: 'Bana gerek yok', hint: '↑ Para', effect: { money: 500 }, log: 'Kendi kendine motive olmaya devam ettin.' }
+        ]
+      }
+    ];
+
+    // ---------- DOM HELPERS ----------
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(max, v));
+    const formatMoney = (n) => '$' + Math.max(0, Math.round(n)).toLocaleString('tr-TR');
+
+    function showToasts(deltas) {
+      const container = $('toast-container');
+      const map = [
+        { key: 'power', label: 'Güç', color: 'bg-eblue text-white' },
+        { key: 'health', label: 'Sağlık', color: 'bg-crimson text-white' },
+        { key: 'money', label: 'Para', color: 'bg-emerald text-black' },
+        { key: 'fame', label: 'Şöhret', color: 'bg-gold text-black' }
+      ];
+      map.forEach((m) => {
+        const val = deltas[m.key];
+        if (!val) return;
+        const el = document.createElement('div');
+        const sign = val > 0 ? '+' : '';
+        const text = m.key === 'money' ? `${sign}$${Math.abs(val).toLocaleString('tr-TR')}` : `${sign}${val} ${m.label}`;
+        el.className = `toast-anim px-3 py-1 rounded-full text-xs font-black shadow-lg ${m.color}`;
+        el.textContent = text;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 1850);
+      });
+    }
+
+    function applyDeltas(d) {
+      state.power = clamp(state.power + (d.power || 0));
+      state.health = clamp(state.health + (d.health || 0));
+      state.fame = clamp(state.fame + (d.fame || 0));
+      if (d.money) {
+        state.money = Math.max(0, state.money + d.money);
+        if (d.money > 0) state.totalEarned += d.money;
+      }
+      if (state.fame > state.peakFame) state.peakFame = state.fame;
+      showToasts(d);
+      updateHUD();
+    }
+
+    function triggerShake() {
+      const app = $('app');
+      app.classList.remove('shake');
+      void app.offsetWidth;
+      app.classList.add('shake');
+    }
+
+    function updateHUD() {
+      $('hud-name').textContent = state.name;
+      $('hud-nick').textContent = state.nick ? `"${state.nick}"` : '';
+      $('hud-age').textContent = `${Math.floor(state.age)} Yaş`;
+      $('hud-rank').textContent = `#${state.rank} Sıra`;
+      $('hud-record').textContent = `${state.wins}G - ${state.losses}M - ${state.kos}KO`;
+
+      const currentTier = TIERS[Math.min(4, state.tier - 1)];
+      const beltEl = $('hud-belt');
+      beltEl.textContent = state.beltLevel > 0 ? BELTS[state.beltLevel].name : currentTier.name;
+      beltEl.className = `shrink-0 px-2.5 py-1 rounded-xl border text-[10px] font-extrabold uppercase tracking-wider ${currentTier.badgeClass}`;
+
+      $('stat-power-val').textContent = state.power;
+      $('stat-power-bar').style.width = `${state.power}%`;
+      $('stat-health-val').textContent = state.health;
+      $('stat-health-bar').style.width = `${state.health}%`;
+      $('stat-money-val').textContent = formatMoney(state.money);
+      $('stat-money-bar').style.width = `${clamp((state.money / 100000) * 100, 3, 100)}%`;
+      $('stat-fame-val').textContent = state.fame;
+      $('stat-fame-bar').style.width = `${state.fame}%`;
+    }
+
+    function renderGym() {
+      const container = $('gym-items');
+      container.innerHTML = '';
+      GYM_ITEMS.forEach((item) => {
+        const lvl = item.key === 'heal' ? 0 : state.upgrades[item.key];
+        const cost = item.key === 'heal' ? item.baseCost : Math.round(item.baseCost * (1 + lvl * 0.55));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'flex items-center justify-between p-2.5 rounded-xl bg-ringbg border border-zinc-800 hover:border-gold/50 transition text-left active:scale-[0.98]';
+        btn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl">${item.icon}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white">${item.label} ${item.key !== 'heal' ? `<span class="text-gold">Sv.${lvl}</span>` : ''}</div>
+              <div class="text-[10px] text-zinc-400 truncate">${item.desc}</div>
+            </div>
+          </div>
+          <span class="shrink-0 ml-2 px-2.5 py-1 rounded-lg text-[11px] font-black ${state.money >= cost ? 'bg-gold text-black' : 'bg-zinc-800 text-zinc-500'}">
+            $${cost.toLocaleString('tr-TR')}
+          </span>
+        `;
+        btn.addEventListener('click', () => {
+          Sound.init();
+          if (state.money < cost) {
+            showToasts({ money: 0 });
+            $('last-log').textContent = `Yetersiz bakiye! ${item.label} için $${cost.toLocaleString('tr-TR')} lazım.`;
+            return;
+          }
+          state.money -= cost;
+          if (item.key === 'heal') {
+            applyDeltas({ health: 28 });
+            $('last-log').textContent = 'Fizyoterapi tamamlandı, +28 Sağlık kazandın!';
+          } else {
+            state.upgrades[item.key] += 1;
+            if (item.key === 'power') applyDeltas({ power: 4 });
+            if (item.key === 'chin') applyDeltas({ health: 6 });
+            $('last-log').textContent = `${item.label} Sv.${state.upgrades[item.key]} seviyesine yükseldi!`;
+          }
+          Sound.playBlock();
+          updateHUD();
+          renderGym();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    $('open-gym-btn').addEventListener('click', () => {
+      Sound.init();
+      renderGym();
+      $('gym-panel').classList.toggle('hidden');
+    });
+    $('close-gym-btn').addEventListener('click', () => $('gym-panel').classList.add('hidden'));
+    $('side-fight-btn').addEventListener('click', () => {
+      Sound.init();
+      state.isSideFight = true;
+      startLiveFight();
+    });
+
+    // ---------- STYLE SELECTION ----------
+    document.querySelectorAll('.style-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Sound.init();
+        document.querySelectorAll('.style-btn').forEach((b) => {
+          b.className = 'style-btn flex flex-col items-center p-2.5 rounded-2xl border-2 border-zinc-800 bg-ringbg text-center transition active:scale-95';
+        });
+        const style = btn.dataset.style;
+        state.style = style;
+        const borderMap = { puncher: 'border-eblue bg-eblue/10', technician: 'border-crimson bg-crimson/10', showman: 'border-gold bg-gold/10' };
+        btn.className = `style-btn flex flex-col items-center p-2.5 rounded-2xl border-2 ${borderMap[style]} text-center transition active:scale-95`;
+      });
+    });
+
+    // ---------- START GAME ----------
+    $('start-btn').addEventListener('click', () => {
+      Sound.init();
+      Sound.playBell();
+      state.name = $('input-name').value.trim() || 'Ahmet';
+      state.nick = $('input-nick').value.trim();
+      state.age = 17;
+      state.turn = 1;
+      state.rank = 50;
+      state.tier = 1;
+      state.peakRank = 50;
+      state.wins = 0;
+      state.losses = 0;
+      state.kos = 0;
+      state.beltLevel = 0;
+      state.money = 1000;
+      state.totalEarned = 1000;
+      state.upgrades = { power: 0, reflex: 0, chin: 0, stamina: 0 };
+      state.usedEvents.clear();
+      state.highlights = [];
+      state.isGameOver = false;
+      state.isSideFight = false;
+
+      const s = STYLES[state.style];
+      state.power = s.power;
+      state.health = s.health;
+      state.fame = s.fame;
+      state.peakFame = s.fame;
+      state.highlights.push(`17 yaşında #50 sıradan ${s.label} olarak başladı.`);
+
+      updateHUD();
+      nextTurn();
+    });
+
+    // ---------- TURN LOOP ----------
+    function nextTurn() {
+      if (state.health <= 0) return endCareer('health');
+      if (state.age >= 38) return endCareer('age');
+
+      updateHUD();
+      // Every 3rd turn -> LIVE 2D BOXING MATCH!
+      if (state.turn % 3 === 0) {
+        startLiveFight();
+      } else {
+        showCareerEvent();
+      }
+    }
+
+    function showCareerEvent() {
+      $('screen-fight').classList.add('hidden');
+      $('screen-fight').classList.remove('flex');
+      $('screen-career').classList.remove('hidden');
+      $('screen-career').classList.add('flex');
+
+      const card = $('event-card');
+      card.classList.remove('animate-card');
+      void card.offsetWidth;
+      card.classList.add('animate-card');
+
+      let available = EVENT_POOL.filter((e) => !state.usedEvents.has(e.id));
+      if (available.length === 0) {
+        state.usedEvents.clear();
+        available = EVENT_POOL;
+      }
+      const ev = available[Math.floor(Math.random() * available.length)];
+      state.usedEvents.add(ev.id);
+
+      $('card-tag').textContent = ev.tag;
+      $('card-turn').textContent = `Tur ${state.turn} • Maça ${3 - (state.turn % 3)} tur`;
+      $('card-icon').textContent = ev.icon;
+      $('card-title').textContent = ev.title;
+      $('card-desc').textContent = ev.desc;
+
+      const actions = $('card-actions');
+      actions.innerHTML = '';
+      ev.choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left p-3.5 rounded-2xl border transition active:scale-[0.98] flex flex-col gap-0.5 ${
+          idx === 0
+            ? 'bg-zinc-800/90 hover:bg-zinc-800 border-zinc-700 text-white'
+            : 'bg-ringbg hover:bg-zinc-900 border-zinc-800 text-zinc-200'
+        }`;
+        btn.innerHTML = `<span class="text-sm font-extrabold">${choice.text}</span><span class="text-[11px] font-semibold text-zinc-400">${choice.hint}</span>`;
+        btn.addEventListener('click', () => {
+          Sound.init();
+          applyDeltas(choice.effect);
+          if ((choice.effect.health || 0) <= -10) triggerShake();
+          $('last-log').textContent = choice.log;
+          state.turn += 1;
+          state.age += 0.5;
+          nextTurn();
+        });
+        actions.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // LIVE 2D HTML5 CANVAS BOXING ENGINE (CINEMATIC AAA INDIE EDITION)
+    // =========================================================================
+    const canvas = $('fight-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const fight = {
+      active: false,
+      rafId: null,
+      lastTime: 0,
+      timer: 60,
+      opp: null,
+      isTitleFight: false,
+      player: {
+        hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
+        blocking: false, blockPressedAt: 0,
+        dodgeDir: 0, dodgeTimer: 0, dodgePressedAt: 0,
+        punchType: null, punchTimer: 0, punchMaxDur: 0.25,
+        hurtTimer: 0, bob: 0, combo: 0
+      },
+      enemy: {
+        hp: 100, maxHp: 100, stamina: 100,
+        state: 'idle', stateTimer: 1.4, telegraphDur: 0.85,
+        isFeint: false, comboLeft: 0, side: 1,
+        punchType: null, hurtTimer: 0, bob: 0, recoil: 0
+      },
+      shake: 0,
+      hitstop: 0,
+      slowMo: 1,
+      slowMoTimer: 0,
+      crowdExcitement: 0.25,
+      cameraFlashes: [],
+      punchTrails: [],
+      particles: [],
+      floatTexts: [],
+      hitFlash: 0,
+      speedLines: 0
+    };
+
+    function spawnFloatText(text, x, y, color = '#f5b942', size = 24) {
+      fight.floatTexts.push({ text, x, y, color, size, life: 0.95, maxLife: 0.95, vy: -64 });
+    }
+
+    function spawnParticles(x, y, color, count = 12, gravity = 380) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 210;
+        fight.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 65,
+          life: 0.35 + Math.random() * 0.32,
+          maxLife: 0.67,
+          color,
+          r: 2 + Math.random() * 3.8,
+          gravity
+        });
+      }
+    }
+
+    function spawnCameraFlash() {
+      fight.cameraFlashes.push({
+        x: 30 + Math.random() * (canvas.width - 60),
+        y: 65 + Math.random() * 88,
+        life: 0.18 + Math.random() * 0.12,
+        maxLife: 0.3,
+        r: 10 + Math.random() * 18
+      });
+    }
+
+    function startLiveFight() {
+      $('screen-career').classList.add('hidden');
+      $('screen-career').classList.remove('flex');
+      $('gym-panel').classList.add('hidden');
+      $('screen-fight').classList.remove('hidden');
+      $('screen-fight').classList.add('flex');
+
+      // Determine if Title Fight based on exact Rank thresholds
+      const isTitleFight = !state.isSideFight && (
+        (state.tier === 1 && state.rank <= 25) ||
+        (state.tier === 2 && state.rank <= 12 && state.beltLevel < 1) ||
+        (state.tier === 3 && state.rank <= 5 && state.beltLevel < 2) ||
+        (state.tier >= 4 && state.rank <= 2 && state.beltLevel < 3)
+      );
+
+      let pool = OPPONENTS.filter((o) => o.tier === Math.min(5, state.tier));
+      if (state.isSideFight) pool = OPPONENTS.filter((o) => o.tier <= Math.max(1, state.tier - 1));
+      const opp = isTitleFight
+        ? (pool.find((o) => o.isBoss) || pool[pool.length - 1])
+        : (pool.find((o) => !o.isBoss) || pool[0]);
+
+      fight.active = true;
+      fight.opp = opp;
+      fight.isTitleFight = isTitleFight;
+      fight.timer = 60;
+      fight.particles = [];
+      fight.floatTexts = [];
+      fight.punchTrails = [];
+      fight.cameraFlashes = [];
+      fight.shake = 0;
+      fight.hitstop = 0;
+      fight.slowMo = 1;
+      fight.slowMoTimer = 0;
+      fight.crowdExcitement = isTitleFight ? 0.85 : 0.35;
+      fight.hitFlash = 0;
+      fight.speedLines = 0;
+
+      const pMaxHp = Math.round(90 + state.health * 0.45 + state.upgrades.chin * 14);
+      const pMaxSt = Math.round(100 + state.upgrades.stamina * 15);
+      fight.player = {
+        hp: pMaxHp, maxHp: pMaxHp, stamina: pMaxSt, maxStamina: pMaxSt,
+        blocking: false, blockPressedAt: 0,
+        dodgeDir: 0, dodgeTimer: 0, dodgePressedAt: 0,
+        punchType: null, punchTimer: 0, punchMaxDur: 0.25,
+        hurtTimer: 0, bob: 0, combo: 0
+      };
+      fight.enemy = {
+        hp: opp.hp, maxHp: opp.hp, stamina: 100,
+        state: 'idle', stateTimer: 1.3, telegraphDur: 0.88 * opp.speed,
+        isFeint: false, comboLeft: 0, side: 1,
+        punchType: null, hurtTimer: 0, bob: 0, recoil: 0
+      };
+
+      $('f-player-name').textContent = state.name.toUpperCase();
+      $('f-opp-name').textContent = opp.short;
+      $('f-title-badge').textContent = state.isSideFight ? '💰 EK MAÇ' : (isTitleFight ? '👑 KEMER / YÜKSELME MAÇI' : `#${state.rank} SIRALAMA MAÇI`);
+      $('f-title-badge').className = isTitleFight
+        ? 'text-[9px] font-black uppercase tracking-widest text-gold mb-0.5'
+        : 'text-[9px] font-black uppercase tracking-widest text-crimson mb-0.5';
+      $('telegraph-badge').classList.add('hidden');
+
+      Sound.playBell();
+      for (let i = 0; i < (isTitleFight ? 8 : 3); i++) spawnCameraFlash();
+      spawnFloatText(isTitleFight ? 'KEMER MAÇI!' : 'RAUNT 1!', 320, 175, '#f5b942', 36);
+
+      fight.lastTime = performance.now();
+      if (fight.rafId) cancelAnimationFrame(fight.rafId);
+      fight.rafId = requestAnimationFrame(fightLoop);
+    }
+
+    function playerDodge(dir) {
+      if (!fight.active) return;
+      Sound.init();
+      const p = fight.player;
+      if (p.dodgeTimer > 0) return;
+      p.dodgeDir = dir;
+      p.dodgeTimer = 0.34;
+      p.dodgePressedAt = performance.now();
+      p.blocking = false;
+      spawnFloatText(dir < 0 ? '« KAÇ' : 'KAÇ »', 320 + dir * 70, 260, '#e4e4e7', 16);
+    }
+
+    // Player Attack Action
+    function playerPunch(type) {
+      if (!fight.active) return;
+      Sound.init();
+      const p = fight.player;
+      if (p.punchTimer > 0 || p.hurtTimer > 0) return;
+
+      const cfg = {
+        jab:   { cost: 11, dur: 0.22, baseDmg: 8,  heavy: false },
+        cross: { cost: 20, dur: 0.30, baseDmg: 15, heavy: true  },
+        upper: { cost: 34, dur: 0.38, baseDmg: 25, heavy: true  }
+      }[type];
+
+      if (p.stamina < cfg.cost) {
+        spawnFloatText('NEFES YOK!', 185, 190, '#94a3b8', 16);
+        return;
+      }
+
+      p.stamina = Math.max(0, p.stamina - cfg.cost);
+      p.blocking = false;
+      p.punchType = type;
+      p.punchTimer = cfg.dur;
+      p.punchMaxDur = cfg.dur;
+
+      // Add Punch Trail
+      fight.punchTrails.push({
+        type,
+        life: 0.22,
+        maxLife: 0.22,
+        color: type === 'upper' ? '#f5b942' : type === 'cross' ? '#3b82f6' : '#f4f4f5'
+      });
+
+      const e = fight.enemy;
+      let dmg = cfg.baseDmg + (state.power * 0.14);
+      if (state.style === 'puncher') dmg *= 1.15;
+
+      // Counter-punch bonus if opponent is winding up!
+      let isCrit = false;
+      if (e.state === 'telegraph') {
+        dmg *= 1.5;
+        isCrit = true;
+        e.state = 'idle';
+        e.stateTimer = 1.2;
+        fight.hitstop = 0.08;
+        fight.slowMo = 0.45;
+        fight.slowMoTimer = 0.38;
+        fight.speedLines = 0.45;
+        fight.crowdExcitement = Math.min(1, fight.crowdExcitement + 0.35);
+        for (let i = 0; i < 6; i++) spawnCameraFlash();
+        $('telegraph-badge').classList.add('hidden');
+      }
+
+      p.combo = Math.min(9, p.combo + 1);
+      if (p.combo >= 3) {
+        dmg *= 1.12;
+        fight.crowdExcitement = Math.min(1, fight.crowdExcitement + 0.12);
+      }
+
+      dmg = Math.round(dmg * (0.9 + Math.random() * 0.22));
+      e.hp = Math.max(0, e.hp - dmg);
+      e.hurtTimer = cfg.heavy ? 0.24 : 0.15;
+      e.recoil = cfg.heavy ? 18 : 9;
+      fight.shake = isCrit ? 12 : (cfg.heavy ? 7 : 3.5);
+      fight.hitFlash = isCrit ? 0.32 : (cfg.heavy ? 0.2 : 0.1);
+      if (cfg.heavy) fight.speedLines = Math.max(fight.speedLines, 0.22);
+
+      Sound.playPunch(cfg.heavy || isCrit);
+      const hitX = 320 + (type === 'jab' ? -18 : type === 'cross' ? 18 : 0);
+      const hitY = type === 'upper' ? 140 : 148;
+      // Sweat + Spark particles with gravity
+      spawnParticles(hitX, hitY, isCrit ? '#f5b942' : '#fbbf24', isCrit ? 18 : 9, 360);
+      spawnParticles(hitX, hitY, '#e0f2fe', cfg.heavy ? 10 : 5, 480);
+
+      spawnFloatText(
+        isCrit ? `KRİTİK! -${dmg}` : (p.combo >= 3 ? `${p.combo}x KOMBO! -${dmg}` : `-${dmg}`),
+        320 + (Math.random() * 34 - 17),
+        112,
+        isCrit ? '#f5b942' : (cfg.heavy ? '#f97316' : '#ffffff'),
+        isCrit ? 30 : (cfg.heavy ? 24 : 20)
+      );
+
+      if (e.hp <= 0) {
+        fight.slowMo = 0.25;
+        fight.slowMoTimer = 0.6;
+        for (let i = 0; i < 12; i++) spawnCameraFlash();
+        spawnFloatText('NAKAVT!', 320, 165, '#f5b942', 42);
+        finishFight(true, true);
+      }
+    }
+
+    function setBlocking(active) {
+      if (!fight.active) return;
+      Sound.init();
+      if (active && !fight.player.blocking) {
+        fight.player.blockPressedAt = performance.now();
+      }
+      fight.player.blocking = active;
+      $('btn-block').classList.toggle('pressed', active);
+    }
+
+    // Bind On-Screen Buttons (Mouse + Touch)
+    function bindTap(id, fn) {
+      const el = $(id);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('pressed'); fn(); });
+      const release = () => el.classList.remove('pressed');
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointerleave', release);
+      el.addEventListener('pointercancel', release);
+    }
+    bindTap('btn-jab', () => playerPunch('jab'));
+    bindTap('btn-upper', () => playerPunch('upper'));
+    bindTap('btn-dodge-l', () => playerDodge(-1));
+    bindTap('btn-dodge-r', () => playerDodge(1));
+
+    const blockBtn = $('btn-block');
+    blockBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setBlocking(true); });
+    blockBtn.addEventListener('pointerup', () => setBlocking(false));
+    blockBtn.addEventListener('pointerleave', () => setBlocking(false));
+    blockBtn.addEventListener('pointercancel', () => setBlocking(false));
+
+    // Bind PC Keyboard Controls: A (Dodge Left), D (Dodge Right), S (Block), J/Space (Hook), K (Uppercut)
+    window.addEventListener('keydown', (e) => {
+      if (!fight.active || e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k === 'a' || k === 'arrowleft') playerDodge(-1);
+      else if (k === 'd' || k === 'arrowright') playerDodge(1);
+      else if (k === 'j' || k === ' ') { e.preventDefault(); playerPunch('jab'); }
+      else if (k === 'k' || k === 'w' || k === 'arrowup') playerPunch('upper');
+      else if (k === 's' || k === 'arrowdown') setBlocking(true);
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 's' || k === 'arrowdown') setBlocking(false);
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === ' ' || k === 's' || k === 'arrowdown') setBlocking(false);
+    });
+
+    // Main Fight Animation Loop (with Hitstop & Slow-Mo support)
+    function fightLoop(now) {
+      if (!fight.active) return;
+      let rawDt = Math.min(0.05, (now - fight.lastTime) / 1000);
+      fight.lastTime = now;
+
+      if (fight.hitstop > 0) {
+        fight.hitstop -= rawDt;
+        renderFight();
+        fight.rafId = requestAnimationFrame(fightLoop);
+        return;
+      }
+
+      if (fight.slowMoTimer > 0) {
+        fight.slowMoTimer -= rawDt;
+        if (fight.slowMoTimer <= 0) fight.slowMo = 1;
+      }
+
+      const dt = rawDt * fight.slowMo;
+      updateFight(dt, rawDt);
+      renderFight();
+      updateFightHUD();
+
+      if (fight.active) {
+        fight.rafId = requestAnimationFrame(fightLoop);
+      }
+    }
+
+    function updateFight(dt, rawDt) {
+      fight.timer = Math.max(0, fight.timer - dt);
+      if (fight.timer <= 0) {
+        const win = (fight.player.hp / fight.player.maxHp) >= (fight.enemy.hp / fight.enemy.maxHp);
+        return finishFight(win, false);
+      }
+
+      const p = fight.player;
+      const e = fight.enemy;
+      p.bob += dt * 5.6;
+      e.bob += dt * 4.6;
+
+      if (p.punchTimer > 0) p.punchTimer = Math.max(0, p.punchTimer - dt);
+      if (p.hurtTimer > 0) p.hurtTimer = Math.max(0, p.hurtTimer - dt);
+      if (p.dodgeTimer > 0) p.dodgeTimer = Math.max(0, p.dodgeTimer - dt);
+      if (e.hurtTimer > 0) e.hurtTimer = Math.max(0, e.hurtTimer - dt);
+      if (e.recoil > 0) e.recoil = Math.max(0, e.recoil - dt * 65);
+      if (fight.shake > 0) fight.shake = Math.max(0, fight.shake - rawDt * 38);
+      if (fight.hitFlash > 0) fight.hitFlash = Math.max(0, fight.hitFlash - rawDt * 2.1);
+      if (fight.speedLines > 0) fight.speedLines = Math.max(0, fight.speedLines - rawDt * 1.4);
+
+      // Crowd excitement decay & occasional camera flashes
+      fight.crowdExcitement = Math.max(fight.isTitleFight ? 0.55 : 0.2, fight.crowdExcitement - rawDt * 0.06);
+      if (Math.random() < rawDt * (1.2 + fight.crowdExcitement * 6.5)) {
+        spawnCameraFlash();
+      }
+
+      // Stamina Regen (boosted by Reflex upgrade)
+      const regen = (state.style === 'showman' ? 30 : 23) + state.upgrades.reflex * 4;
+      if (!p.blocking && p.punchTimer <= 0) {
+        p.stamina = Math.min(p.maxStamina, p.stamina + dt * regen);
+      } else if (p.blocking) {
+        p.stamina = Math.min(p.maxStamina, p.stamina + dt * 7);
+      }
+
+      // Enemy AI State Machine (Idle -> Telegraph -> Attack with Feints & Combos)
+      e.stateTimer -= dt;
+      if (e.state === 'idle' && e.stateTimer <= 0) {
+        e.state = 'telegraph';
+        const dur = Math.max(0.46, 0.88 * fight.opp.speed);
+        e.stateTimer = dur;
+        e.telegraphDur = dur;
+        e.side = Math.random() < 0.5 ? -1 : 1;
+        e.isFeint = Math.random() < (fight.opp.feint || 0);
+        if (e.comboLeft <= 0 && Math.random() < (fight.opp.combo || 0)) {
+          e.comboLeft = 1; // 2-hit combo
+        }
+        $('telegraph-badge').textContent = e.isFeint ? '⚠️ ŞAŞIRTMA!' : '⚠️ KAÇ / BLOK! (A/D/S)';
+        $('telegraph-badge').classList.remove('hidden');
+      } else if (e.state === 'telegraph' && e.stateTimer <= 0) {
+        if (e.isFeint) {
+          // Cancel feint and strike from opposite side!
+          e.isFeint = false;
+          e.side *= -1;
+          e.stateTimer = 0.42;
+          spawnFloatText('ŞAŞIRTMA!', 320, 150, '#f5b942', 22);
+          $('telegraph-badge').textContent = '⚠️ GERÇEK DARBE!';
+          return;
+        }
+        $('telegraph-badge').classList.add('hidden');
+        e.state = 'attack';
+        e.stateTimer = 0.28;
+
+        let dmg = 11 + (fight.opp.power * 0.16);
+        const now = performance.now();
+        const perfectWindow = 320 + state.upgrades.reflex * 45;
+        const isPerfectDodge = (p.dodgeTimer > 0 && (now - p.dodgePressedAt) <= perfectWindow) ||
+                               (p.blocking && (now - p.blockPressedAt) <= 280);
+
+        if (isPerfectDodge) {
+          p.stamina = Math.min(p.maxStamina, p.stamina + 24);
+          fight.slowMo = 0.45;
+          fight.slowMoTimer = 0.35;
+          fight.speedLines = 0.35;
+          fight.crowdExcitement = Math.min(1, fight.crowdExcitement + 0.28);
+          Sound.playBlock();
+          spawnParticles(320, 225, '#f5b942', 14, 240);
+          spawnFloatText('MÜKEMMEL KAÇINMA!', 320, 200, '#f5b942', 25);
+          fight.shake = 2;
+        } else if (p.blocking) {
+          const reduced = Math.round(dmg * (state.style === 'technician' ? 0.12 : 0.22));
+          p.hp = Math.max(0, p.hp - reduced);
+          p.stamina = Math.max(0, p.stamina - 8);
+          Sound.playBlock();
+          spawnParticles(320, 225, '#10b981', 10, 300);
+          spawnFloatText(`BLOK! -${reduced}`, 320, 210, '#10b981', 23);
+          fight.shake = 3.5;
+        } else {
+          dmg = Math.round(dmg);
+          p.hp = Math.max(0, p.hp - dmg);
+          p.hurtTimer = 0.28;
+          p.combo = 0;
+          Sound.playPunch(true);
+          spawnParticles(320, 250, '#ef4444', 16, 360);
+          spawnFloatText(`-${dmg}`, 320, 235, '#ef4444', 28);
+          fight.shake = 10;
+          triggerShake();
+        }
+
+        if (p.hp <= 0) {
+          return finishFight(false, true);
+        }
+      } else if (e.state === 'attack' && e.stateTimer <= 0) {
+        if (e.comboLeft > 0) {
+          e.comboLeft -= 1;
+          e.state = 'telegraph';
+          e.stateTimer = 0.5;
+          e.telegraphDur = 0.5;
+          e.side *= -1;
+          $('telegraph-badge').textContent = '⚠️ 2. DARBE!';
+          $('telegraph-badge').classList.remove('hidden');
+        } else {
+          e.state = 'idle';
+          e.stateTimer = Math.max(0.75, 1.7 * fight.opp.speed + Math.random() * 0.5);
+        }
+      }
+
+      // Crowd Phone Camera Flashes
+      fight.cameraFlashes.forEach((f) => {
+        const a = Math.max(0, f.life / f.maxLife);
+        const fg = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.r);
+        fg.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+        fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 2. PERSPECTIVE BOXING RING MAT & ROPES
+      const matGrad = ctx.createLinearGradient(0, 200, 0, H);
+      matGrad.addColorStop(0, '#272935');
+      matGrad.addColorStop(0.5, '#1d1f28');
+      matGrad.addColorStop(1, '#121319');
+      ctx.fillStyle = matGrad;
+      ctx.beginPath();
+      ctx.moveTo(42, 206);
+      ctx.lineTo(W - 42, 206);
+      ctx.lineTo(W + 18, H);
+      ctx.lineTo(-18, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ring Rope Shadows on Mat
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(30, 224);
+      ctx.lineTo(W - 30, 224);
+      ctx.stroke();
+
+      // Center Ring Canvas Logo
+      ctx.strokeStyle = fight.isTitleFight ? 'rgba(245, 185, 66, 0.38)' : 'rgba(245, 185, 66, 0.18)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, 305, 128, 44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(245, 185, 66, 0.1)';
+      ctx.font = '900 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('RİNG', W / 2, 313);
+
+      // Ring Ropes & Metallic Corner Posts
+      [150, 176, 202].forEach((ry, idx) => {
+        ctx.strokeStyle = idx === 0 ? '#dc2626' : idx === 1 ? '#f4f4f5' : '#2563eb';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(40, ry);
+        ctx.lineTo(W - 40, ry);
+        ctx.stroke();
+      });
+      // Left & Right corner pads
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(28, 126, 18, 92);
+      ctx.fillRect(W - 46, 126, 18, 92);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(32, 146, 10, 56);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(W - 42, 146, 10, 56);
+
+      // 3. ANATOMICAL OPPONENT CHARACTER
+      const e = fight.enemy;
+      const ex = W / 2 + (e.hurtTimer > 0 ? Math.sin(now * 0.09) * 12 : 0);
+      const ey = 178 + Math.sin(e.bob) * 5 + (e.state === 'attack' ? 30 : 0) - (e.state === 'telegraph' ? 10 : 0) - e.recoil * 0.5;
+
+      // Ground Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(ex, 266, 62, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yellow/Red Charge Ring on Telegraph!
+      if (e.state === 'telegraph') {
+        const progress = 1 - Math.max(0, e.stateTimer / e.telegraphDur);
+        const auraR = 96 - progress * 24;
+        const aura = ctx.createRadialGradient(ex, ey - 18, 16, ex, ey - 18, auraR);
+        aura.addColorStop(0, `rgba(239, 68, 68, ${0.45 + progress * 0.3})`);
+        aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(ex, ey - 18, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Charge Ring stroke
+        ctx.strokeStyle = progress > 0.5 ? '#ef4444' : '#f5b942';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(ex, ey - 18, 52 + (1 - progress) * 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.stroke();
+      }
+
+      // Opponent Boxing Shorts & Legs
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(ex - 42, ey + 52, 84, 38, 10);
+      ctx.fill();
+      ctx.fillStyle = fight.opp.color;
+      ctx.fillRect(ex - 42, ey + 50, 84, 9);
+
+      // Muscular Torso & Shoulders (Shaded)
+      const skinGrad = ctx.createLinearGradient(ex - 54, ey - 14, ex + 54, ey + 55);
+      skinGrad.addColorStop(0, e.hurtTimer > 0 ? '#ffffff' : '#e0b08d');
+      skinGrad.addColorStop(0.55, e.hurtTimer > 0 ? '#fecaca' : '#c68f68');
+      skinGrad.addColorStop(1, e.hurtTimer > 0 ? '#fca5a5' : '#8d5b3e');
+      ctx.fillStyle = skinGrad;
+      // Broad upper chest & shoulders
+      ctx.beginPath();
+      ctx.moveTo(ex - 62, ey - 6);
+      ctx.quadraticCurveTo(ex, ey - 24, ex + 62, ey - 6);
+      ctx.lineTo(ex + 44, ey + 56);
+      ctx.lineTo(ex - 44, ey + 56);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pectoral & Ab Definition Lines
+      ctx.strokeStyle = 'rgba(60, 30, 15, 0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ex - 30, ey + 14);
+      ctx.quadraticCurveTo(ex, ey + 24, ex + 30, ey + 14);
+      ctx.moveTo(ex, ey + 14);
+      ctx.lineTo(ex, ey + 46);
+      ctx.stroke();
+
+      // Opponent Head (Recoils back on hit)
+      const headY = ey - 46 - e.recoil * 0.65;
+      ctx.fillStyle = e.hurtTimer > 0 ? '#fecaca' : '#d6a481';
+      ctx.beginPath();
+      ctx.arc(ex, headY, 32, 0, Math.PI * 2);
+      ctx.fill();
+      // Hair / Headband
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(ex, headY - 8, 30, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.fill();
+      ctx.fillStyle = fight.opp.color;
+      ctx.fillRect(ex - 30, headY - 16, 60, 7);
+      // Focused Eyes
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(ex - 16, headY - 4, 10, 5);
+      ctx.fillRect(ex + 6, headY - 4, 10, 5);
+
+      // Opponent Gloves (taped wrist + highlights)
+      const lgY = e.state === 'telegraph' ? ey - 46 : e.state === 'attack' ? ey + 50 : ey + 2;
+      const rgY = e.state === 'telegraph' ? ey - 46 : e.state === 'attack' ? ey + 50 : ey + 2;
+      const gR = e.state === 'attack' ? 30 : 23;
+      [ex - 58, ex + 58].forEach((gx, idx) => {
+        const gy = idx === 0 ? lgY : rgY;
+        ctx.fillStyle = e.state === 'telegraph' ? '#ef4444' : fight.opp.glove;
+        ctx.beginPath();
+        ctx.arc(gx, gy, gR, 0, Math.PI * 2);
+        ctx.fill();
+        // Gloss highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.beginPath();
+        ctx.arc(gx - 6, gy - 7, gR * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        // Wrist tape
+        ctx.fillStyle = '#f4f4f5';
+        ctx.fillRect(gx - 12, gy + gR - 6, 24, 7);
+      });
+
+      // 4. PUNCH TRAILS (Motion Blur Arcs)
+      fight.punchTrails.forEach((tr) => {
+        const a = Math.max(0, tr.life / tr.maxLife) * 0.65;
+        ctx.strokeStyle = tr.color;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = tr.type === 'upper' ? 18 : 12;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (tr.type === 'jab') {
+          ctx.moveTo(W / 2 - 76, 300);
+          ctx.quadraticCurveTo(W / 2 - 64, 215, W / 2 - 18, 162);
+        } else if (tr.type === 'cross') {
+          ctx.moveTo(W / 2 + 76, 300);
+          ctx.quadraticCurveTo(W / 2 + 64, 215, W / 2 + 18, 155);
+        } else {
+          ctx.moveTo(W / 2 + 45, 310);
+          ctx.quadraticCurveTo(W / 2 + 30, 220, W / 2 + 6, 134);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+
+      // 5. PLAYER FIRST-PERSON MUSCULAR BACK-VIEW
+      const p = fight.player;
+      const dodgeOffset = p.dodgeTimer > 0 ? (p.dodgeDir || 1) * Math.sin(p.dodgeTimer * Math.PI * 3) * 44 : 0;
+      const shoulderRot = p.punchTimer > 0 ? (p.punchType === 'jab' ? 12 : -14) : 0;
+      const px = W / 2 + dodgeOffset + shoulderRot;
+      const py = 342 + Math.sin(p.bob) * 4 + (p.hurtTimer > 0 ? 18 : 0);
+
+      // Style & Belt-based glove/trim colors
+      const gloveColor = state.beltLevel >= 3 ? '#f5b942' : (state.style === 'puncher' ? '#ef4444' : state.style === 'technician' ? '#3b82f6' : '#a855f7');
+      const trimColor = state.beltLevel >= 2 ? '#f5b942' : '#e4e4e7';
+
+      // Player Broad Back & Shoulders
+      const backGrad = ctx.createLinearGradient(px - 80, py - 30, px + 80, py + 70);
+      backGrad.addColorStop(0, '#27272a');
+      backGrad.addColorStop(0.5, '#18181b');
+      backGrad.addColorStop(1, '#09090b');
+      ctx.fillStyle = backGrad;
+      ctx.beginPath();
+      ctx.moveTo(px - 84, py - 8);
+      ctx.quadraticCurveTo(px, py - 36, px + 84, py - 8);
+      ctx.lineTo(px + 68, py + 74);
+      ctx.lineTo(px - 68, py + 74);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Player Head Silhouette & Headband
+      ctx.fillStyle = '#0f0f14';
+      ctx.beginPath();
+      ctx.arc(px, py - 48, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = trimColor;
+      ctx.fillRect(px - 26, py - 54, 52, 6);
+
+      // Player Gloves (Animated with Jab, Cross, Uppercut, Block)
+      let plx = px - 80, ply = py - 36, plr = 26;
+      let prx = px + 80, pry = py - 36, prr = 26;
+
+      if (p.blocking) {
+        plx = px - 34; ply = py - 92;
+        prx = px + 34; pry = py - 92;
+      } else if (p.punchTimer > 0) {
+        if (p.punchType === 'jab') {
+          plx = W / 2 - 18; ply = 162; plr = 32;
+        } else if (p.punchType === 'cross') {
+          prx = W / 2 + 18; pry = 154; prr = 36;
+        } else if (p.punchType === 'upper') {
+          prx = W / 2 + 6; pry = 132; prr = 38;
+        }
+      }
+
+      [
+        { x: plx, y: ply, r: plr },
+        { x: prx, y: pry, r: prr }
+      ].forEach((g) => {
+        ctx.fillStyle = p.blocking ? '#10b981' : gloveColor;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.24)';
+        ctx.beginPath();
+        ctx.arc(g.x - 6, g.y - 7, g.r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      });
+
+      // 6. SPEED LINES (On Critical Hit / Heavy Punch / Perfect Dodge)
+      if (fight.speedLines > 0) {
+        ctx.save();
+        ctx.globalAlpha = fight.speedLines;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(W / 2 + Math.cos(ang) * 140, H / 2 + Math.sin(ang) * 110);
+          ctx.lineTo(W / 2 + Math.cos(ang) * 340, H / 2 + Math.sin(ang) * 240);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Hit Flash Overlay
+      if (fight.hitFlash > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${fight.hitFlash})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Low-Health Pulsing Red Vignette
+      const hpRatio = fight.player.hp / fight.player.maxHp;
+      if (hpRatio < 0.35) {
+        const pulse = (Math.sin(now * 0.008) * 0.5 + 0.5) * 0.38;
+        const vGrad = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 370);
+        vGrad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        vGrad.addColorStop(1, `rgba(239, 68, 68, ${pulse})`);
+        ctx.fillStyle = vGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // 7. Particles (Sweat & Sparks)
+      fight.particles.forEach((pt) => {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 8. Floating Combat Texts
+      fight.floatTexts.forEach((ft) => {
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = `900 ${ft.size}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 5;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function finishFight(win, isKO) {
+      fight.active = false;
+      if (fight.rafId) cancelAnimationFrame(fight.rafId);
+      $('telegraph-badge').classList.add('hidden');
+      Sound.playBell();
+      if (win) Sound.playCheer();
+
+      let delta = { power: 0, health: 0, money: 0, fame: 0 };
+      let title = '', desc = '', emoji = '🥊', badge = '', badgeCls = '';
+
+      if (win) {
+        state.wins += 1;
+        const purse = state.isSideFight
+          ? (3500 + state.tier * 2200)
+          : (4000 + state.tier * 6500 + Math.floor(state.fame * 120));
+
+        if (!state.isSideFight) {
+          const climb = isKO ? 5 : 3;
+          state.rank = Math.max(1, state.rank - climb);
+          if (state.rank < state.peakRank) state.peakRank = state.rank;
+        }
+
+        if (isKO) {
+          state.kos += 1;
+          emoji = '💥'; badge = 'NAKAVT!'; badgeCls = 'bg-gold/20 text-gold';
+          title = 'EFSANE NAKAVT!';
+          desc = `${fight.opp.name} ringin ortasına devrildi! Sıralaman #${state.rank}.`;
+          delta = { power: 4, health: -6, money: purse + 3500, fame: 18 };
+        } else {
+          emoji = '🏅'; badge = 'GALİBİYET'; badgeCls = 'bg-emerald/20 text-emerald';
+          title = 'Hakem Kararıyla Galibiyet!';
+          desc = `${fight.opp.name} karşısında üstün oynadın. Sıralaman #${state.rank}.`;
+          delta = { power: 3, health: -8, money: purse, fame: 12 };
+        }
+
+        if (fight.isTitleFight && !state.isSideFight) {
+          if (state.tier === 1) {
+            state.tier = 2;
+            state.rank = 24;
+            title = 'ULUSAL LİGE YÜKSELDİN!';
+            desc = `Sokakları geride bıraktın! Artık Türkiye Kemeri yolundasın.`;
+            state.highlights.push(`${Math.floor(state.age)} yaşında Ulusal Lige yükseldi!`);
+          } else if (state.tier === 2) {
+            state.tier = 3; state.beltLevel = 1; state.rank = 11;
+            title = 'YENİ TÜRKİYE ŞAMPİYONU!';
+            desc = `${fight.opp.name} devrildi! Türkiye Kemeri senin ve Avrupa Şampiyonası açıldı.`;
+            delta.money += 15000; delta.fame += 15;
+            state.highlights.push(`${Math.floor(state.age)} yaşında Türkiye Kemeri aldı!`);
+          } else if (state.tier === 3) {
+            state.tier = 4; state.beltLevel = 2; state.rank = 4;
+            title = 'YENİ AVRUPA ŞAMPİYONU!';
+            desc = `Avrupa Kemeri belinde! Artık Dünya Sıralaması (#4) arasındasın.`;
+            delta.money += 28000; delta.fame += 20;
+            state.highlights.push(`${Math.floor(state.age)} yaşında Avrupa Kemeri aldı!`);
+          } else if (state.tier >= 4) {
+            state.tier = 5; state.beltLevel = 3; state.rank = 1;
+            title = 'DÜNYA AĞIR SİKLET ŞAMPİYONU!';
+            desc = `${fight.opp.name} nakavt! Tüm dünya önünde eğiliyor.`;
+            delta.money += 50000; delta.fame += 30;
+            state.highlights.push(`${Math.floor(state.age)} yaşında #1 Dünya Şampiyonu oldu!`);
+          }
+        } else if (isKO && !state.isSideFight) {
+          state.highlights.push(`${fight.opp.name} rakibini nakavt etti.`);
+        }
+      } else {
+        state.losses += 1;
+        if (!state.isSideFight) {
+          const drop = isKO ? 4 : 2;
+          state.rank = Math.min(50, state.rank + drop);
+        }
+        emoji = isKO ? '😵' : '📉';
+        badge = isKO ? 'NAKAVT OLDUN' : 'YENİLGİ';
+        badgeCls = 'bg-crimson/20 text-crimson';
+        title = isKO ? 'Yere Düştün...' : 'Puanla Kaybettin';
+        desc = `${fight.opp.name} bu gece daha güçlüydü. Sıralaman #${state.rank} oldu, pes etme!`;
+        delta = { power: 1, health: isKO ? -18 : -10, money: 1500 + state.tier * 1800, fame: -7 };
+        state.highlights.push(`${fight.opp.name} karşısında yenildi.`);
+      }
+
+      state.isSideFight = false;
+      applyDeltas(delta);
+      $('last-log').textContent = title;
+
+      $('fight-result-emoji').textContent = emoji;
+      const bEl = $('fight-result-badge');
+      bEl.textContent = badge;
+      bEl.className = `inline-block px-3 py-1 rounded-full text-xs font-extrabold tracking-widest uppercase mb-2 ${badgeCls}`;
+      $('fight-result-title').textContent = title;
+      $('fight-result-desc').textContent = desc;
+
+      const ovCard = $('fight-overlay-card');
+      ovCard.classList.toggle('gold-glow', win && fight.isTitleFight);
+
+      $('fight-result-stats').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald/15 text-emerald">+$${delta.money.toLocaleString('tr-TR')}</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-gold/15 text-gold">${delta.fame >= 0 ? '+' : ''}${delta.fame} Şöhret</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-crimson/15 text-crimson">${delta.health} Sağlık</span>
+      `;
+      $('fight-overlay').classList.remove('hidden');
+      $('fight-overlay').classList.add('flex');
+    }
+
+    $('fight-continue-btn').addEventListener('click', () => {
+      $('fight-overlay').classList.add('hidden');
+      $('fight-overlay').classList.remove('flex');
+      state.turn += 1;
+      state.age += 1;
+      nextTurn();
+    });
+
+    // ---------- END OF CAREER ----------
+    function getLegacyTitle() {
+      if (state.beltLevel === 3) return 'Dünya Efsanesi';
+      if (state.beltLevel === 2) return 'Avrupa Fatihi';
+      if (state.beltLevel === 1) return 'Türkiye Şampiyonu';
+      if (state.health <= 0 && state.age < 26) return 'Erken Sönen Yıldız';
+      if (state.peakRank <= 25) return 'Ulusal Lig Savaşçısı';
+      return 'Sokak Efsanesi';
+    }
+
+    function endCareer(reason) {
+      state.isGameOver = true;
+      $('shared-hud').classList.add('hidden');
+      $('screen-career').classList.add('hidden');
+      $('screen-fight').classList.add('hidden');
+      $('screen-end').classList.remove('hidden');
+      $('screen-end').classList.add('flex');
+
+      $('poster-card').classList.toggle('gold-glow', state.beltLevel === 3);
+      $('end-age-badge').textContent = reason === 'health'
+        ? `${Math.floor(state.age)} Yaşında Zorunlu Emeklilik`
+        : '38 Yaşında Emekli';
+      $('end-trophy').textContent = state.beltLevel === 3 ? '👑' : state.beltLevel >= 1 ? '🏆' : '🥊';
+      $('end-name').textContent = state.nick ? `${state.name} "${state.nick}"` : state.name;
+      $('end-legacy').textContent = getLegacyTitle();
+      $('end-record').textContent = `${state.wins}G - ${state.losses}M - ${state.kos}KO`;
+      $('end-belt').textContent = BELTS[state.beltLevel].name;
+      $('end-fame').textContent = `${state.peakFame} / 100`;
+      $('end-money').textContent = formatMoney(state.totalEarned);
+
+      const hl = $('end-highlights');
+      hl.innerHTML = '';
+      (state.highlights.slice(-4).length ? state.highlights.slice(-4) : ['Cesurca ringe çıktı.']).forEach((m) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2';
+        li.innerHTML = `<span class="text-gold">•</span><span>${m}</span>`;
+        hl.appendChild(li);
+      });
+    }
+
+    $('copy-btn').addEventListener('click', () => {
+      const fullName = state.nick ? `${state.name} "${state.nick}"` : state.name;
+      const summary = [
+        `🥊 RİNG: Sokaktan Zirveye`,
+        `👤 ${fullName} — ${getLegacyTitle()}`,
+        `🏅 En İyi Sıralama: #${state.peakRank}`,
+        `📊 Karne: ${state.wins}G - ${state.losses}M - ${state.kos}KO`,
+        `🏆 Kemer: ${BELTS[state.beltLevel].name}`,
+        `⭐ Zirve Şöhret: ${state.peakFame} | 💰 Kazanç: ${formatMoney(state.totalEarned)}`,
+        `Sen bu rekoru geçebilir misin?`
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = summary;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        const toast = $('copy-toast');
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2200);
+      } catch (e) {}
+      document.body.removeChild(ta);
+    });
+
+    $('restart-btn').addEventListener('click', () => {
+      $('screen-end').classList.add('hidden');
+      $('screen-end').classList.remove('flex');
+      $('screen-start').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>
